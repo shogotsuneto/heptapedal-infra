@@ -242,8 +242,12 @@ hours a day, which is 40.5 containers; the cluster runs **40** containers with
 **Container hours are the binding allowance, and they scale with pods.** At 77%
 this is the number that will run out first, and it grows with every container
 scheduled — a second application, a sidecar, or a third node's DaemonSet
-replicas. `excludeNamespaces` does not help here: this dimension counts what
-runs, not what is scraped.
+replicas. It counts the containers kube-state-metrics reports through
+`kube_pod_container_info` — what is *sent*, not what runs — so
+`alloy.yaml` drops that one series, before it leaves the cluster, for
+configuration-reloading sidecars, DaemonSet helpers and unused components
+([ADR 0020](../../docs/adr/0020-unbill-peripheral-containers.md), proposed). That
+takes 59 billed containers to 36, and every main container stays listed.
 
 **When this cluster needs more room, it grows upward rather than outward** —
 larger nodes rather than more of them, and a pool that need not be uniform.

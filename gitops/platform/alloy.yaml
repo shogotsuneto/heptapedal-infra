@@ -83,6 +83,36 @@ spec:
         clusterMetrics:
           enabled: true
           collector: alloy-metrics
+          # Container hours are billed per container that kube-state-metrics
+          # reports through kube_pod_container_info (ADR 0020). That one series
+          # is dropped, before it leaves the cluster, for the containers least
+          # worth paying to list. They are named by namespace and container, so
+          # anything not named here is still billed and still listed:
+          #
+          # - sidecars that reload configuration: Alloy's and NATS's reloaders,
+          #   and DOKS telemetry's;
+          # - DaemonSet helpers whose main container stays: CSI's node
+          #   registrar, and Cilium's nrr-status-patcher;
+          # - components nothing here depends on: Hubble's UI and relay, and
+          #   the DO monitoring agent.
+          #
+          # 23 of 59 containers. Everything else about them is still sent:
+          # restarts, waiting and termination reasons, requests, and cAdvisor's
+          # memory and CPU.
+          kube-state-metrics:
+            extraMetricProcessingRules: |
+              rule {
+                source_labels = ["__name__", "namespace", "container"]
+                regex         = "kube_pod_container_info;(monitoring;config-reloader|nats;reloader|kube-system;(telemetry-config-reloader|csi-node-driver-registrar|nrr-status-patcher|hubble-relay|do-node-agent))"
+                action        = "drop"
+              }
+              // hubble-ui's containers are called backend and frontend, names
+              // too generic to match on alone.
+              rule {
+                source_labels = ["__name__", "namespace", "pod"]
+                regex         = "kube_pod_container_info;kube-system;hubble-ui-.+"
+                action        = "drop"
+              }
 
         # Kubernetes events. Worth its own collector: events are what named the
         # repo-server's liveness-probe kills, and they expire from the API after
