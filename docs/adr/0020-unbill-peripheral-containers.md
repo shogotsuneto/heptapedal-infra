@@ -1,6 +1,6 @@
 # 0020. Do not send container-info for sidecars and peripheral components
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-28
 
 ## Context
@@ -46,6 +46,12 @@ still sent. A crashing reloader still shows up as restarts.
 
 - 36 billed containers, ~26,800 hours in a 31-day month (71%). That leaves
   room for another project before this comes up again.
+
+  > **Measured, after the fact:** deployed 2026-11-29 02:01 UTC (#163).
+  > Grafana's active container count fell from 59 to 36 by 02:30, once the
+  > 15-minute activity window had passed. The hourly billed increments went
+  > +59.0, then +45.2 for the hour of the switch, then +36.0. Restart counts
+  > and cAdvisor usage for the dropped containers kept arriving.
 - Grafana's Kubernetes app lists containers from this series, so it will not
   list these 23. Their pods, restarts and resource usage still appear. No alert
   or dashboard in this repository reads the series.
