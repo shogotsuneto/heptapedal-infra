@@ -246,8 +246,9 @@ replicas. It counts the containers kube-state-metrics reports through
 `kube_pod_container_info` — what is *sent*, not what runs — so
 `alloy.yaml` drops that one series, before it leaves the cluster, for
 configuration-reloading sidecars, DaemonSet helpers and unused components
-([ADR 0020](../../docs/adr/0020-unbill-peripheral-containers.md), proposed). That
-takes 59 billed containers to 36, and every main container stays listed.
+([ADR 0020](../../docs/adr/0020-unbill-peripheral-containers.md)). That
+took 59 billed containers to 36, measured on the usage page, and every main
+container stays listed.
 
 **When this cluster needs more room, it grows upward rather than outward** —
 larger nodes rather than more of them, and a pool that need not be uniform.
