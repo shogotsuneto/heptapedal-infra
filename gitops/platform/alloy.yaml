@@ -20,7 +20,7 @@ spec:
   source:
     repoURL: https://grafana.github.io/helm-charts
     chart: k8s-monitoring
-    targetRevision: 4.6.1
+    targetRevision: 4.6.2
     helm:
       valuesObject:
         cluster:
