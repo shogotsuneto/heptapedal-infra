@@ -139,6 +139,27 @@ spec:
                           - "orders.events.delivered"
                       subscribe:
                         allow: ["_INBOX.square-worker.>"]
+                  - nkey: REPLACE_WITH_KITCHEN_MONITOR_PUBLIC_KEY # kitchen monitor, Secret orderassist-nats-kitchen-monitor
+                    permissions:
+                      # A temporary consumer, `kitchen-monitor`, on each stream.
+                      # The create subject ends with the one filter subject the
+                      # consumer may have. It acknowledges nothing, and
+                      # publishes only the kitchen's own events.
+                      publish:
+                        allow:
+                          - "$JS.API.STREAM.INFO.ORDERS"
+                          - "$JS.API.CONSUMER.CREATE.ORDERS.kitchen-monitor.orders.confirmed"
+                          - "$JS.API.CONSUMER.INFO.ORDERS.kitchen-monitor"
+                          - "$JS.API.CONSUMER.MSG.NEXT.ORDERS.kitchen-monitor"
+                          - "$JS.API.CONSUMER.DELETE.ORDERS.kitchen-monitor"
+                          - "$JS.API.STREAM.INFO.ORDER_EVENTS"
+                          - "$JS.API.CONSUMER.CREATE.ORDER_EVENTS.kitchen-monitor.orders.events.kitchen"
+                          - "$JS.API.CONSUMER.INFO.ORDER_EVENTS.kitchen-monitor"
+                          - "$JS.API.CONSUMER.MSG.NEXT.ORDER_EVENTS.kitchen-monitor"
+                          - "$JS.API.CONSUMER.DELETE.ORDER_EVENTS.kitchen-monitor"
+                          - "orders.events.kitchen"
+                      subscribe:
+                        allow: ["_INBOX.kitchen-monitor.>"]
 
         container:
           env:

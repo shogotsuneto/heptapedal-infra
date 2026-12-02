@@ -1,12 +1,14 @@
-# orderassist: a voice ordering assistant — its core, its voice agent and its
-# Square worker, released together as one chart. Wave 1, after its SealedSecrets at wave 0.
+# orderassist: a voice ordering assistant — its core, its voice agent, its
+# Square worker and its kitchen monitor, released together as one chart. Wave 1,
+# after its SealedSecrets at wave 0.
 #
 # The chart creates nothing it depends on. From this repository it needs:
 # the Secrets in this directory, the ORDERASSIST account in
 # ../../platform/nats.yaml, the database from terraform/platform, and the
 # Gateway. See ../README.md, "orderassist".
 #
-# Its defaults are already this cluster's: the host orderassist.heptapedal.com,
+# Its defaults are already this cluster's: the hosts orderassist.heptapedal.com
+# and, for the kitchen monitor, orderassist-kitchen.heptapedal.com,
 # NATS at nats.nats.svc, and the Secret names sealed here. The published chart
 # pins its images, so nothing here restates them.
 apiVersion: argoproj.io/v1alpha1
@@ -24,16 +26,21 @@ spec:
     repoURL: ghcr.io/shogotsuneto/charts
     chart: orderassist
     # A release version, immutable (ADR 0011); dev versions are not deployed.
-    targetRevision: 0.3.5
+    targetRevision: 0.4.0
     helm:
       valuesObject:
-        # Both images are private packages (ADR 0011).
+        # Its images are private packages (ADR 0011).
         imagePullSecrets:
           - name: ghcr
 
         # Sends each confirmed order to Square's sandbox, as its own NATS user;
         # off in the chart by default.
         squareWorker:
+          enabled: true
+
+        # The kitchen's screen of confirmed orders, as its own NATS user and on
+        # its own host; off in the chart by default.
+        kitchenMonitor:
           enabled: true
 
         # Traces, metadata only, to the metrics collector's OTLP receiver, which
@@ -43,7 +50,8 @@ spec:
 
         # Attaches to the shared Gateway; the host is a subdomain, so the
         # wildcard listener. /ws goes to the voice agent, everything else to the
-        # core, on the one host.
+        # core, on the one host. The kitchen monitor's route attaches the same
+        # way.
         httpRoute:
           enabled: true
           parentRefs:

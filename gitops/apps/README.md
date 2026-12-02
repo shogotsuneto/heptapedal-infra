@@ -225,13 +225,14 @@ for the same reason.
 
 A voice ordering assistant: its core and its voice agent, released together as
 one chart at `orderassist.heptapedal.com`, with its Square worker, which sends
-each confirmed order to Square's sandbox. Its print worker runs at the
-restaurant and comes in over `wss://nats.heptapedal.com`.
+each confirmed order to Square's sandbox, and its kitchen monitor, the kitchen's
+screen of confirmed orders, at `orderassist-kitchen.heptapedal.com`. Its print
+worker runs at the restaurant and comes in over `wss://nats.heptapedal.com`.
 
 | Wave | What |
 |---|---|
 | -1 | `orderassist` namespace |
-| 0 | seven Secrets, and the `ghcr` pull credential |
+| 0 | nine Secrets, and the `ghcr` pull credential |
 | 1 | `orderassist` |
 
 The chart creates none of what it depends on. From this repository: the
@@ -426,7 +427,36 @@ fi
 unset SQUARE_ACCESS_TOKEN SQUARE_LOCATION_ID
 ```
 
-**Check, then commit** the eight files and `nats.yaml`:
+**9. The kitchen monitor's NATS user.** As step 7:
+
+```zsh
+keys=$(nats auth nkey gen user --public)
+kubectl create secret generic orderassist-nats-kitchen-monitor -n orderassist \
+  --dry-run=client -o yaml \
+  --from-literal=nats.nk="$(sed -n 1p <<<"$keys")" \
+  | seal orderassist-nats-kitchen-monitor \
+  && set_nkey "Secret orderassist-nats-kitchen-monitor" "$(sed -n 2p <<<"$keys")"
+unset keys
+```
+
+**10. The kitchen monitor's password.** The one kitchen screens sign in with;
+not the staff password, so a kitchen device never holds that one. Changing it
+later signs every kitchen screen out.
+
+```zsh
+read -rs 'KITCHEN_PASSWORD?Kitchen password: '; echo
+if [[ -n $KITCHEN_PASSWORD ]]; then
+  kubectl create secret generic orderassist-kitchen-monitor -n orderassist \
+    --dry-run=client -o yaml \
+    --from-literal=KITCHEN_PASSWORD="$KITCHEN_PASSWORD" \
+    | seal orderassist-kitchen-monitor
+else
+  echo "no password; nothing sealed"
+fi
+unset KITCHEN_PASSWORD
+```
+
+**Check, then commit** the ten files and `nats.yaml`:
 
 ```zsh
 grep -c REPLACE_WITH gitops/platform/nats.yaml
@@ -437,8 +467,8 @@ for f in gitops/apps/orderassist/*.sealed.yaml; do kubeseal --validate < $f && e
 
 The first should print `0`. The second should list, by file: `DATABASE_URL`
 and `STAFF_PASSWORD`; `OPENAI_API_KEY`; `private.pem` and `public.pem`;
-`nats.nk` three times; `SQUARE_ACCESS_TOKEN` and `SQUARE_LOCATION_ID`; and
-`.dockerconfigjson`. The third should print
+`nats.nk` four times; `SQUARE_ACCESS_TOKEN` and `SQUARE_LOCATION_ID`;
+`KITCHEN_PASSWORD`; and `.dockerconfigjson`. The third should print
 `kubernetes.io/dockerconfigjson`, and the loop should call every file valid,
 meaning this cluster's controller can decrypt it.
 
@@ -452,6 +482,7 @@ service that owns it, or is replaced by generating it again.
 |---|---|
 | `DATABASE_URL` | Terraform state, `orderassist_database_url`; the role's password can be reset in the console |
 | `STAFF_PASSWORD` | the operator's password manager; a new one only signs staff out |
+| `KITCHEN_PASSWORD` | the operator's password manager; a new one only signs the kitchen screens out |
 | `OPENAI_API_KEY` | the OpenAI platform, where a new key is issued |
 | `SQUARE_ACCESS_TOKEN`, `SQUARE_LOCATION_ID` | the Square Developer Console, where the token can be replaced |
 | the conversation key pair | none: regenerating it ends the conversations under way, whose tokens it signed, and nothing else |
@@ -469,15 +500,20 @@ curl -si --http1.1 https://orderassist.heptapedal.com/ws \
   -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' | head -1
 kubectl -n orderassist get httproute orderassist -o jsonpath='{.status.parents[0].conditions[*].type}'
 kubectl -n orderassist logs deploy/orderassist-square-worker | tail -3
+curl -s https://orderassist-kitchen.heptapedal.com/healthz
+kubectl -n orderassist get httproute orderassist-kitchen-monitor -o jsonpath='{.status.parents[0].conditions[*].type}'
+kubectl -n orderassist logs deploy/orderassist-kitchen-monitor | tail -3
 ```
 
-The core, the voice agent and the Square worker should be Running, the first
-two Ready; the Square worker's log should end with `consuming orders.confirmed
+The core, the voice agent, the Square worker and the kitchen monitor should be
+Running and Ready; the Square worker's log should end with `consuming orders.confirmed
 from ORDERS as square`; `/healthz` should
 answer `{"nats":"ok","postgres":"ok"}`; a WebSocket opened on `/ws` without a
 conversation token should be refused with 403 by the voice agent (a plain GET
-there gets 404, since it serves only the WebSocket); and the route should be
-`Accepted` and `ResolvedRefs`.
+there gets 404, since it serves only the WebSocket); and both routes should be
+`Accepted` and `ResolvedRefs`. The kitchen monitor's `/healthz` should answer
+`ok`, and its log should have a `reading … from …` line for each of `ORDERS` and
+`ORDER_EVENTS`.
 
 A core that cannot reach NATS or Postgres keeps retrying and answers
 `/healthz` with 503, so the first thing to read is its log:
