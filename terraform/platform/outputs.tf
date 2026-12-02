@@ -27,7 +27,7 @@ output "cluster_id" {
 
 # How later stacks should reach the cluster. NOT the kubeconfig: DigitalOcean
 # issues its credentials with a 7-day expiry, so a kubeconfig captured in this
-# stack's state goes stale and takes the kubernetes/helm providers with it.
+# stack's state goes stale and takes the helm provider with it.
 #
 # The Argo CD stack looks the cluster up by name with a
 # `digitalocean_kubernetes_cluster` data source instead, which mints fresh
