@@ -139,7 +139,7 @@ spec:
                           - "orders.events.delivered"
                       subscribe:
                         allow: ["_INBOX.square-worker.>"]
-                  - nkey: REPLACE_WITH_KITCHEN_MONITOR_PUBLIC_KEY # kitchen monitor, Secret orderassist-nats-kitchen-monitor
+                  - nkey: UASEEVVUDVSDOBINEPUXGTVALA5H6IKXSH5SDN2IAQL7BMAGYFJNDZOX # kitchen monitor, Secret orderassist-nats-kitchen-monitor
                     permissions:
                       # A temporary consumer, `kitchen-monitor`, on each stream.
                       # The create subject ends with the one filter subject the
