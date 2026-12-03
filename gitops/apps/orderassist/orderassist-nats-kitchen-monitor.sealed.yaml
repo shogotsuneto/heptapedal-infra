@@ -1,0 +1,15 @@
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+    argocd.argoproj.io/sync-wave: "0"
+  name: orderassist-nats-kitchen-monitor
+  namespace: orderassist
+spec:
+  encryptedData:
+    nats.nk: AgC4byy6u9hno+L3LiP+5eDKeqJeq91/MqcL2dzYqxKk5xApimRyu9DqCKnO1zntQzAfdAxuTVNSbBTI8cf0vCfRy/A6IktRWcQcVjVwQx3aO4dt25yuORFl8EzddpO2RrbF91OTI7jjHxDH5mEFyRb2VFTjXcMMvlTETjjlaV83wRv0sDSv4g+66A3eemIJArIXlCW5IpWF/gAbsfA2ISoOdh0grbME2X3qOsDAaNys3qOpAqCXv0B1Yu4CQsJ+D+df1yj5z3WC9HNrW2XtxSVGVBYuSwYYLjsgznBazhsKMqV6yNfBwgJF3IZeDXIyaWWoIwqf7Wj5UWgpKPpa0zi+P2ErKcgeQzHMjFzHml2fDDFv207bUbS0yinBC8rPNJ2XtcP3p0AJHUnAK2Xe5IE6SbzpumFTQvKqxnbLJ3W3JFlNu1J2Lefzh/8cZSH6gqf7F6BaoHihm6f4ffWaXOONT3tDf3Jo0k63hmbyw4lAdax/cmfbYl6TaT2rI4IDvYbM9vs3bITv9y+YNTmk2o0PL4HnqVDm02LSr2SG6hI0bHZ9w32pVbzwVGKJ6PuAKGWr8nCcPUmiH6mBWtkhwEChlaiQ33kAEBIvgyVokbxvize1aJzPQlPAITRYIckyp08VHlsKovoapCAG+dqCqbpVM0wMgDyA4fhcni7tjjo4H6tBlmnDmECafrMHaenKQxS3yjsDQhiKms9lc5163AICu86U1ipjOdmMezYmZfsV1WavD8b40DeYJsNniPI3Vp27nRoaYvVIFTbU
+  template:
+    metadata:
+      name: orderassist-nats-kitchen-monitor
+      namespace: orderassist

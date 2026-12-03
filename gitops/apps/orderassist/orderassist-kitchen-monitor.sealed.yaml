@@ -1,0 +1,15 @@
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+    argocd.argoproj.io/sync-wave: "0"
+  name: orderassist-kitchen-monitor
+  namespace: orderassist
+spec:
+  encryptedData:
+    KITCHEN_PASSWORD: AgBhoAOgVry2t2bNtDWVLcm+NpZRZl4BVD2Dp9j80L4aMFGMG0p57GrYXJeOm3EjXoN5J0Rz7upouZ05L8A+l1V1JPXCR/2UEZnsWx7YM1ZL5bRMHD5GEkbCFf56BsbkAvzB/sDYwhD+We9UU7zwnSBZrM9tu6nvSSEoVQfh8QXVQTtvbxGtrIRHfxPsaYKUfvFupRC6iCz7mFaa1EK+TJR/d6txmA33G0QEaELC8wlcCE/wlXTwADq43TehCdeH+ICtbkdPFVotUGT9C0WExZaasxBbISX0Rs4IUWfrp2FQY4ERLj/bILz/wM7o53ujC9PEu6bnytDbKY410fKXQGLxpkNZWrFCL1euGSkDMOi6XoeAL9NfSLXKIzJ6RNroBzPB3Wj/cbwh6lpCWBhhlcJeGungzvTE5mP5NDF9WzJz1qzMza54wfPH8TrmB2yJw8PpuScRXl43oh3KXlBDZjxgdRa+9Fnm0MCJ82s4l/WflaVlUbP7Qnj74Q6UP7VKkV43uMJ3w6so6yZN1V+BspnwzAnaLjSEMFjeEpr2oNlRHaTHfRE/05EHVzWc607bZ32k0iYjsG+TnMXB2UHIGIe6C2HoimJh/g71S1SK6x9jcgZDDlVyrzQyViW786DB7Jco5je+4b2wbFOjdSfER84R12991j3VyUB84eNohUleY3yG3tdeO/TZ5K/C7tU6ua/TRe1aCVAS/2zdBR9vKU0gpgqXtRYLRpNckZz/xW3J3A==
+  template:
+    metadata:
+      name: orderassist-kitchen-monitor
+      namespace: orderassist
