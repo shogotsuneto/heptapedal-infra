@@ -78,3 +78,13 @@ resource "digitalocean_record" "orderassist" {
   value  = "${var.domain}."
   ttl    = var.apex_ttl
 }
+
+# orderassist's kitchen monitor, which has a hostname of its own: on the same
+# Gateway and wildcard listener, and a CNAME to the apex for the same reason.
+resource "digitalocean_record" "orderassist_kitchen" {
+  domain = digitalocean_domain.heptapedal.id
+  type   = "CNAME"
+  name   = "orderassist-kitchen"
+  value  = "${var.domain}."
+  ttl    = var.apex_ttl
+}
