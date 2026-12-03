@@ -72,28 +72,9 @@ application in #18.
 
 Argo CD reads repository credentials from a labelled Secret in its own
 namespace, which Terraform creates along with Argo CD. For an OCI registry the
-fields are `type: helm` plus `enableOCI`:
-
-```bash
-kubectl create secret generic ghcr-charts -n argocd \
-  --dry-run=client -o yaml \
-  --from-literal=name=ghcr-charts \
-  --from-literal=url=ghcr.io/shogotsuneto/charts \
-  --from-literal=type=helm \
-  --from-literal=enableOCI=true \
-  --from-literal=username=shogotsuneto \
-  --from-literal=password="$GHCR_TOKEN" \
-  | kubectl label --local -f - -o yaml \
-      argocd.argoproj.io/secret-type=repository \
-  | kubeseal --format yaml \
-  | kubectl annotate --local -f - -o yaml \
-      argocd.argoproj.io/sync-wave=1 \
-      argocd.argoproj.io/sync-options=SkipDryRunOnMissingResource=true \
-  > gitops/platform/ghcr-registry.sealed.yaml
-```
-
-The label goes *before* `kubeseal` and the annotations *after* — see
-[the sealing recipe](../README.md#secrets) for why the two differ.
+fields are `type: helm` plus `enableOCI`. To seal it, together with the two
+pull credentials that hold the same token, see
+[the GHCR token](../README.md#the-ghcr-token).
 
 `url` carries no `oci://` scheme, and it is matched **exactly**, not by prefix.
 An Application reaches this chart with `repoURL: ghcr.io/shogotsuneto/charts`
@@ -124,8 +105,8 @@ verbs on one resource; this one has no equivalent.
 That is the running cost of ADR 0011's "private for now", which has now been
 weighed and kept: the packages stay private, and the charts gain
 `imagePullSecrets` support instead ([heptapedal#61](https://github.com/shogotsuneto/heptapedal/issues/61)).
-So this credential is sealed twice — here for rendering, and again in the
-application namespace for pulling — and a rotation touches both.
+So the same token is sealed here for rendering, and again in each application's
+namespace for pulling; [one paste](../README.md#the-ghcr-token) reseals them all.
 
 ## Telemetry
 
