@@ -79,17 +79,111 @@ Two rules carry over from the ADR:
 |---|---|---|
 | `platform/cert-manager-do-token.sealed.yaml` | `cert-manager` / `digitalocean-dns` | DigitalOcean → API → Tokens. Scoped to `domain:read`, `domain:create`, `domain:delete` — see [platform/README](platform/README.md#its-digitalocean-token) |
 | `platform/grafana-cloud.sealed.yaml` | `monitoring` / `grafana-cloud` | Grafana Cloud's Kubernetes Monitoring configuration wizard, which emits both instance IDs and mints the token — see [platform/README](platform/README.md#telemetry) |
-| `platform/ghcr-registry.sealed.yaml` | `argocd` / `ghcr-charts` | GitHub → Settings → Developer settings → Tokens (classic), `read:packages` — see [platform/README](platform/README.md#the-ghcr-registry-credential) |
+| `platform/ghcr-registry.sealed.yaml` | `argocd` / `ghcr-charts` | GitHub → Settings → Developer settings → Tokens (classic), `read:packages` — see [the GHCR token](#the-ghcr-token) |
 | `apps/heptapedal/app-secrets.sealed.yaml` | `hepta` / `app-secrets` | `DATABASE_URL` from `tofu -chdir=terraform/platform output -raw database_url`; the Supabase values from the Supabase console — see [apps/README](apps/README.md#sealing-it) |
-| `apps/heptapedal/ghcr.sealed.yaml` | `hepta` / `ghcr` | The same classic PAT as the registry credential above — second copy, for the nodes rather than for rendering; see [apps/README](apps/README.md#the-pull-credential) |
+| `apps/heptapedal/ghcr.sealed.yaml` | `hepta` / `ghcr` | The same classic PAT — second copy, for the nodes rather than for rendering; see [the GHCR token](#the-ghcr-token) |
 | `apps/orderassist/orderassist-core.sealed.yaml` | `orderassist` / `orderassist-core` | `DATABASE_URL` from `tofu -chdir=terraform/platform output -raw orderassist_database_url`; `STAFF_PASSWORD` from the operator's password manager — see [apps/README](apps/README.md#sealing-its-secrets) |
 | `apps/orderassist/orderassist-voice-agent.sealed.yaml` | `orderassist` / `orderassist-voice-agent` | `OPENAI_API_KEY` from the OpenAI platform |
 | `apps/orderassist/orderassist-conversation-key.sealed.yaml` | `orderassist` / `orderassist-conversation-key` | Generated in the pipeline; replacing it costs only the conversations under way — see [apps/README](apps/README.md#where-its-values-come-from) |
 | `apps/orderassist/orderassist-nats-core.sealed.yaml`, `orderassist-nats-voice-agent.sealed.yaml` | `orderassist` / `orderassist-nats-core`, `orderassist-nats-voice-agent` | Generated in the pipeline; replaced with a new key, as for any application's NATS user ([platform/README](platform/README.md#adding-an-application)) |
-| `apps/orderassist/ghcr.sealed.yaml` | `orderassist` / `ghcr` | The same classic PAT again — third copy |
+| `apps/orderassist/ghcr.sealed.yaml` | `orderassist` / `ghcr` | The same classic PAT — third copy; see [the GHCR token](#the-ghcr-token) |
 
 Every `SealedSecret` committed here gets a row. A row without a recoverable
 source is the invariant being broken.
+
+### The GHCR token
+
+One classic PAT with `read:packages` is sealed three times, because a Secret
+belongs to one namespace: for Argo CD to render the charts (`argocd` /
+`ghcr-charts`), and for the nodes to pull each application's images (`hepta` /
+`ghcr`, `orderassist` / `ghcr`). Rotating it means resealing all three, and this
+does that in one paste. Regenerating the token on GitHub changes its value, so
+that needs it too.
+
+Issue the token (GitHub → Settings → Developer settings → Tokens (classic)),
+then paste this into zsh from the repository root, with `kubectl` pointing at
+the cluster. It asks for the token once:
+
+```zsh
+(
+  setopt pipe_fail
+  apps=(heptapedal:hepta orderassist:orderassist)
+  files=(gitops/platform/ghcr-registry.sealed.yaml gitops/apps/${^apps%%:*}/ghcr.sealed.yaml)
+  trap 'rm -f ${^files}.new; [[ -n $sealed ]] || echo "FAILED; no file changed"' EXIT
+
+  seal() {
+    kubeseal --format yaml \
+      | kubectl annotate --local -f - -o yaml \
+          argocd.argoproj.io/sync-wave=$1 \
+          argocd.argoproj.io/sync-options=SkipDryRunOnMissingResource=true \
+      > $2.new \
+      && kubeseal --validate < $2.new
+  }
+
+  read -rs 'token?GHCR token: '; echo
+  [[ -n $token ]] || exit 1
+  curl -sSf -o /dev/null -K - \
+    'https://ghcr.io/token?service=ghcr.io&scope=repository:shogotsuneto/charts/heptapedal-app:pull' \
+    <<<"user = \"shogotsuneto:$token\"" || exit 1
+
+  kubectl create secret generic ghcr-charts -n argocd \
+    --dry-run=client -o yaml \
+    --from-literal=name=ghcr-charts \
+    --from-literal=url=ghcr.io/shogotsuneto/charts \
+    --from-literal=type=helm \
+    --from-literal=enableOCI=true \
+    --from-literal=username=shogotsuneto \
+    --from-literal=password="$token" \
+    | kubectl label --local -f - -o yaml \
+        argocd.argoproj.io/secret-type=repository \
+    | seal 1 $files[1] || exit 1
+
+  for app in $apps; do
+    kubectl create secret docker-registry ghcr -n ${app#*:} \
+      --dry-run=client -o yaml \
+      --docker-server=ghcr.io \
+      --docker-username=shogotsuneto \
+      --docker-password="$token" \
+      | seal 0 gitops/apps/${app%%:*}/ghcr.sealed.yaml || exit 1
+  done
+
+  for f in $files; do mv $f.new $f || exit 1; done
+  sealed=1
+  echo "sealed:"; print -l $files
+)
+```
+
+It stops before sealing if GHCR refuses the token, and replaces the files only
+once all three are sealed and the controller has confirmed it can decrypt them.
+The parentheses keep the token and the helper out of your shell. A new
+application with private images is one more `directory:namespace` in `apps`.
+
+Commit the three files together. Once merged and synced, the three Secrets
+should hold the same token, so this should print the same digest three times:
+
+```zsh
+(
+  digest() { shasum -a 256 | cut -c1-12; }
+  kubectl get secret ghcr-charts -n argocd -o json | jq -j '.data.password | @base64d' | digest
+  for ns in hepta orderassist; do
+    kubectl get secret ghcr -n $ns -o json \
+      | jq -j '.data[".dockerconfigjson"] | @base64d | fromjson | .auths["ghcr.io"].password' | digest
+  done
+)
+```
+
+The sealed files cannot answer that: sealing is randomised, so the same token
+sealed twice gives two different ciphertexts.
+
+**When the token stops working**, running pods carry on. What fails is the next
+chart version (the Application's sync status turns `Unknown`, with `403: denied`
+from `helm registry login`) and any pod landing on a node without its image
+(`ImagePullBackOff`). If an Application still shows the error after the new
+token has synced, refresh it:
+
+```bash
+kubectl -n argocd annotate application NAME argocd.argoproj.io/refresh=hard
+```
 
 ### What a rebuilt cluster does
 

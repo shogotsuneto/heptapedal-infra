@@ -84,29 +84,8 @@ including the migration Job's, which is the one that fails confusingly
 (see above). It is wave 0 for the same reason `app-secrets` is: PreSync pulls
 an image before this Application's resources exist.
 
-This is the second sealed copy of the GHCR token, the first being the one Argo
-CD renders charts with ([platform/README](../platform/README.md#the-ghcr-registry-credential)).
-Same classic PAT; a rotation touches both.
-
-```bash
-kubectl create secret docker-registry ghcr -n hepta \
-  --dry-run=client -o yaml \
-  --docker-server=ghcr.io \
-  --docker-username=shogotsuneto \
-  --docker-password="$GHCR_TOKEN" \
-  | kubeseal --format yaml \
-  | kubectl annotate --local -f - -o yaml \
-      argocd.argoproj.io/sync-wave=0 \
-      argocd.argoproj.io/sync-options=SkipDryRunOnMissingResource=true \
-  > gitops/apps/heptapedal/ghcr.sealed.yaml
-```
-
-Check that the type survived — a `docker-registry` Secret is only usable as one
-if it keeps its type, and kubeseal carries that in `spec.template`:
-
-```bash
-grep 'type:' gitops/apps/heptapedal/ghcr.sealed.yaml   # kubernetes.io/dockerconfigjson
-```
+It holds the same token Argo CD renders charts with. To seal every copy at once,
+see [the GHCR token](../README.md#the-ghcr-token).
 
 ### agent-auth's Secret
 
@@ -374,24 +353,9 @@ fi
 unset private
 ```
 
-**6. The pull credential**, the same classic PAT as heptapedal's
-([the pull credential](#the-pull-credential)): a third copy, so a rotation
-touches all three.
-
-```zsh
-read -rs 'GHCR_TOKEN?GHCR token: '; echo
-if [[ -n $GHCR_TOKEN ]]; then
-  kubectl create secret docker-registry ghcr -n orderassist \
-    --dry-run=client -o yaml \
-    --docker-server=ghcr.io \
-    --docker-username=shogotsuneto \
-    --docker-password="$GHCR_TOKEN" \
-    | seal ghcr
-else
-  echo "no token; nothing sealed"
-fi
-unset GHCR_TOKEN
-```
+**6. The pull credential**, the same classic PAT as heptapedal's. It is sealed
+with the other copies, in one paste: see
+[the GHCR token](../README.md#the-ghcr-token).
 
 **7. The Square worker's NATS user.** As step 1, for this service alone, so
 the core's and the voice agent's keys are left as they are:
