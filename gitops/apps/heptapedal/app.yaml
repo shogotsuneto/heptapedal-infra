@@ -57,6 +57,16 @@ spec:
         # arrives on.
         mcpAllowedHosts: heptapedal.com
 
+        # Turns on the Cloudflare Turnstile bot check on sign-up, password
+        # reset and login (heptapedal#126). Bots posting random addresses to
+        # sign-up had Supabase mail strangers and used up the Resend quota.
+        #
+        # The site key is public: it is rendered into every page with the
+        # widget. Its secret half is TURNSTILE_SECRET_KEY in app-secrets, which
+        # the chart requires once this is set. Seal that first, or in the same
+        # commit. See ../README.md#the-bot-check.
+        turnstileSiteKey: 0x4AAAAAAGgLZw8M5A6Hm1G3
+
         # OAuth for /mcp, for clients that cannot send a PAT header (ChatGPT).
         # PATs keep working alongside it. The chart runs agent-auth, the
         # authorization server, from the same image and feeds both sides from
