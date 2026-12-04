@@ -72,6 +72,7 @@ kubectl create secret generic app-secrets -n hepta \
   --from-literal=DATABASE_URL="$(tofu -chdir=terraform/platform output -raw database_url)" \
   --from-literal=SUPABASE_URL="$SUPABASE_URL" \
   --from-literal=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
+  --from-literal=TURNSTILE_SECRET_KEY="$TURNSTILE_SECRET_KEY" \
   | kubeseal --format yaml \
   | kubectl annotate --local -f - -o yaml \
       argocd.argoproj.io/sync-wave=0 \
@@ -82,6 +83,73 @@ kubectl create secret generic app-secrets -n hepta \
 `database_url` is already `app_user` over the VPC's private host with
 `sslmode=require`; the database firewall trusts the cluster by UUID, so nothing
 further is needed to reach it.
+
+`TURNSTILE_SECRET_KEY` is the bot check's; see the next section. Leaving it out
+of a reseal is loud rather than silent: `turnstileSiteKey` is set, so the chart
+requires the key, and new pods stop at `CreateContainerConfigError` until it is
+back.
+
+### The bot check
+
+The application puts a Cloudflare **Turnstile** challenge on sign-up,
+password reset and login (heptapedal#126). Sign-up and reset each make Supabase
+send an email through Resend. A bot posting random addresses mailed strangers
+and used up the Resend quota, and Supabase's per-IP limits cannot catch it
+because GoTrue only ever sees the application's IP.
+
+It takes two values from one Turnstile widget:
+
+| Value | Where | Secret? |
+|---|---|---|
+| site key | `turnstileSiteKey` in [`heptapedal/app.yaml`](heptapedal/app.yaml) | no. It is rendered into every page that shows the widget |
+| secret key | `TURNSTILE_SECRET_KEY` in `app-secrets` | yes. Only the server sends it, to Cloudflare's `siteverify` |
+
+The check is on exactly when `turnstileSiteKey` is set. The chart then requires
+`TURNSTILE_SECRET_KEY` by name, so a missing seal stops the new pod rather than
+running it unprotected. The old pod keeps serving meanwhile.
+
+**Creating the widget.** Cloudflare dashboard → Turnstile → Add widget. Hostname
+`heptapedal.com`, mode Managed. Cloudflare shows both keys. The secret key's
+home is Cloudflare itself, where it can be shown again or rotated, so nothing
+here needs backing up.
+
+**Sealing the secret key** into the existing `app-secrets`, without resealing
+the other keys. `--merge-into` keeps the file's annotations and the other
+ciphertexts:
+
+```bash
+read -rs TURNSTILE_SECRET_KEY   # paste, then Enter
+kubectl create secret generic app-secrets -n hepta \
+  --dry-run=client -o yaml \
+  --from-literal=TURNSTILE_SECRET_KEY="$TURNSTILE_SECRET_KEY" \
+  | kubeseal --format yaml --merge-into gitops/apps/heptapedal/app-secrets.sealed.yaml
+unset TURNSTILE_SECRET_KEY
+grep -E '^\s+TURNSTILE_SECRET_KEY:' gitops/apps/heptapedal/app-secrets.sealed.yaml
+```
+
+Commit the seal together with `turnstileSiteKey`. The `SealedSecret` is wave 0
+and the Application wave 2, so the key is in place before the chart asks for
+it. Setting the site key in an earlier commit than the seal is the order that
+fails.
+
+**Checking it after sync.** `/signup`, `/forgot-password` and `/login` show the
+widget, with the button disabled until it passes. Blocked submissions are
+logged at `WARN` as `… blocked by captcha: …`:
+
+```bash
+kubectl -n hepta logs deploy/app | grep 'blocked by captcha'
+```
+
+**Rotating.** Rotate the secret key in Cloudflare, seal the new one with the
+command above, and commit. The environment is read at start, so restart once
+it has synced:
+
+```bash
+kubectl -n hepta rollout restart deployment/app
+```
+
+**Turning it off.** Remove `turnstileSiteKey`. The sealed key can stay. Without
+the site key the chart doesn't read it.
 
 ### The pull credential
 
