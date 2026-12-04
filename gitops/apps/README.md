@@ -18,6 +18,7 @@ The failure modes are worth knowing apart:
 |---|---|
 | the application's own `SealedSecret` | wave stops, `SealedSecret` Degraded with the controller's message |
 | the GHCR registry credential (#10, in `platform/`) | the Application cannot render its chart — a *source* error, not a health one |
+| a key the chart requires, missing from a seal | the pod reading it stays at `CreateContainerConfigError`, naming the key — for the migration Job that holds PreSync, so nothing rolls out |
 
 Adding a second service is a directory here — no Terraform, no cloud
 credentials. That is the property [ADR 0006](../../docs/adr/0006-gitops-argo-cd-app-of-apps.md)
@@ -42,9 +43,9 @@ here do not restate them.
 ### Why the Secret's wave is not merely tidy
 
 The chart's migration Job is a Helm hook (`pre-install,pre-upgrade`), which Argo
-CD runs as **PreSync** — before the Application's own resources exist. Both it
-and the Deployment take the whole Secret with `envFrom`, so the Job reads
-`DATABASE_URL` from a Secret that its own sync has not created and never will.
+CD runs as **PreSync** — before the Application's own resources exist. It reads
+`DATABASE_URL` from the Secret, so it reads from a Secret that its own sync has
+not created and never will.
 
 The Secret therefore has to be in place before the child Application starts
 syncing at all. Putting it in *this* bundle at wave 0, with the Application at
@@ -57,8 +58,13 @@ then PreSync has already run.
 
 ### Sealing it
 
-Keys become environment variable names verbatim, because both pod specs use
-`envFrom: secretRef` rather than naming individual keys.
+Keys become environment variable names verbatim. The Deployment takes the whole
+Secret with `envFrom`. Since chart 0.3.5 it also names each key it cannot run
+without (`secretKeyRef`): `DATABASE_URL`, `SUPABASE_URL` and
+`SUPABASE_PUBLISHABLE_KEY`, plus `TURNSTILE_SECRET_KEY` once `turnstileSiteKey`
+is set. The migration Job reads only `DATABASE_URL`, also by name. A key missing
+from the seal therefore shows up as `CreateContainerConfigError`, naming the
+key, rather than as the application failing at startup.
 
 ```bash
 kubectl create secret generic app-secrets -n hepta \
@@ -147,7 +153,7 @@ and a backup would be a second place for a signing key to leak from, without
 saving anything.
 
 **To rotate,** run the command above again, commit, and restart agent-auth once
-it has synced. `envFrom` is read at start, so a Secret change alone does nothing:
+it has synced. The environment is read at start, so a Secret change alone does nothing:
 
 ```bash
 kubectl -n hepta rollout restart deployment/agent-auth
