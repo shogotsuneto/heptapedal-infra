@@ -26,12 +26,18 @@ spec:
     repoURL: ghcr.io/shogotsuneto/charts
     chart: orderassist
     # A release version, immutable (ADR 0011); dev versions are not deployed.
-    targetRevision: 0.4.1
+    targetRevision: 0.5.0
     helm:
       valuesObject:
         # Its images are private packages (ADR 0011).
         imagePullSecrets:
           - name: ghcr
+
+        core:
+          # The restaurant's 12 tables, and 30 demo tables whose sittings stay
+          # open, so their PINs can be shared for anyone to try it; the PIN
+          # form asks for a Turnstile token (see ../README.md, step 11).
+          tables: "1,2,3,4,5,6,7,8,9,10,11,12,demo01,demo02,demo03,demo04,demo05,demo06,demo07,demo08,demo09,demo10,demo11,demo12,demo13,demo14,demo15,demo16,demo17,demo18,demo19,demo20,demo21,demo22,demo23,demo24,demo25,demo26,demo27,demo28,demo29,demo30"
 
         # Sends each confirmed order to Square's sandbox, as its own NATS user;
         # off in the chart by default.

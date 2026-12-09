@@ -375,23 +375,28 @@ mkdir -p ~/.config/nats && chmod 700 ~/.config/nats
 set_nkey 'print worker' "$(nats auth nkey show $seed)"
 ```
 
-**3. The core's database URL and staff password.** The password is the one
-staff sign in to `/staff` with; changing it later signs every member of staff
-out.
+**3. The core's database URL, staff password and Turnstile secret key.** The
+password is the one staff sign in to `/staff` with; changing it later signs
+every member of staff out. The Turnstile secret key is the one of the widget
+whose site key `app.yaml` sets as `core.turnstileSiteKey` (see step 11); with
+no site key there, leave it empty. To add the key alone, without typing the
+others again, use step 11.
 
 ```zsh
 url=$(tofu -chdir=terraform/platform output -raw orderassist_database_url)
 read -rs 'STAFF_PASSWORD?Staff password: '; echo
+read -rs 'TURNSTILE_SECRET_KEY?Turnstile secret key (empty for none): '; echo
 if [[ $url == postgresql://* && -n $STAFF_PASSWORD ]]; then
   kubectl create secret generic orderassist-core -n orderassist \
     --dry-run=client -o yaml \
     --from-literal=DATABASE_URL="$url" \
     --from-literal=STAFF_PASSWORD="$STAFF_PASSWORD" \
+    ${TURNSTILE_SECRET_KEY:+--from-literal=TURNSTILE_SECRET_KEY=$TURNSTILE_SECRET_KEY} \
     | seal orderassist-core
 else
   echo "no database URL or no password; nothing sealed"
 fi
-unset url STAFF_PASSWORD
+unset url STAFF_PASSWORD TURNSTILE_SECRET_KEY
 ```
 
 **4. The voice agent's OpenAI API key.**
@@ -494,6 +499,41 @@ fi
 unset KITCHEN_PASSWORD
 ```
 
+**11. The PIN form's Cloudflare Turnstile key.** The core asks for a
+Turnstile token with every PIN a guest types when it has both keys: the site
+key, which is public and set in `app.yaml`, and the secret key, sealed into
+`orderassist-core`. With neither it asks for none; with only one it does not
+start. So the secret goes in first, and both land in the same commit, where
+the sealed key (wave 0) syncs before the chart (wave 1).
+
+In the Cloudflare dashboard, under Turnstile, use a widget whose hostnames
+include `orderassist.heptapedal.com` (add it to an existing widget, or add a
+widget in Managed mode), and copy its site key and secret key. Then, from the
+repository root, add the secret key to the sealed `orderassist-core` without
+touching its other keys; `--merge-into` encrypts only the new one, and the
+`gsed` drops the `---` it writes at the top:
+
+```zsh
+read -rs 'TURNSTILE_SECRET_KEY?Turnstile secret key: '; echo
+f=gitops/apps/orderassist/orderassist-core.sealed.yaml
+if [[ -n $TURNSTILE_SECRET_KEY ]]; then
+  kubectl create secret generic orderassist-core -n orderassist \
+    --dry-run=client -o yaml \
+    --from-literal=TURNSTILE_SECRET_KEY="$TURNSTILE_SECRET_KEY" \
+    | kubeseal --format yaml --merge-into $f \
+    && gsed -i '1{/^---$/d}' $f \
+    && grep -q '^    TURNSTILE_SECRET_KEY: Ag' $f && echo "merged into orderassist-core"
+else
+  echo "no key; nothing sealed"
+fi
+unset TURNSTILE_SECRET_KEY f
+```
+
+Then set the site key in `app.yaml`, under `core:`, as
+`turnstileSiteKey: <site key>`, and commit both files together. Removing
+Turnstile is the other way round: the site key first, and the sealed key in a
+later commit, or never.
+
 **Check, then commit** the ten files and `nats.yaml`:
 
 ```zsh
@@ -504,7 +544,7 @@ for f in gitops/apps/orderassist/*.sealed.yaml; do kubeseal --validate < $f && e
 ```
 
 The first should print `0`. The second should list, by file: `DATABASE_URL`
-and `STAFF_PASSWORD`; `OPENAI_API_KEY`; `private.pem` and `public.pem`;
+and `STAFF_PASSWORD`, with `TURNSTILE_SECRET_KEY` once step 11 is done; `OPENAI_API_KEY`; `private.pem` and `public.pem`;
 `nats.nk` four times; `SQUARE_ACCESS_TOKEN` and `SQUARE_LOCATION_ID`;
 `KITCHEN_PASSWORD`; and `.dockerconfigjson`. The third should print
 `kubernetes.io/dockerconfigjson`, and the loop should call every file valid,
@@ -521,6 +561,7 @@ service that owns it, or is replaced by generating it again.
 | `DATABASE_URL` | Terraform state, `orderassist_database_url`; the role's password can be reset in the console |
 | `STAFF_PASSWORD` | the operator's password manager; a new one only signs staff out |
 | `KITCHEN_PASSWORD` | the operator's password manager; a new one only signs the kitchen screens out |
+| `TURNSTILE_SECRET_KEY` | the Cloudflare dashboard, under Turnstile, where the widget's secret key can be rotated |
 | `OPENAI_API_KEY` | the OpenAI platform, where a new key is issued |
 | `SQUARE_ACCESS_TOKEN`, `SQUARE_LOCATION_ID` | the Square Developer Console, where the token can be replaced |
 | the conversation key pair | none: regenerating it ends the conversations under way, whose tokens it signed, and nothing else |
