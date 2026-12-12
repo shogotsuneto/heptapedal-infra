@@ -87,6 +87,14 @@ spec:
           issuer: https://agent-auth.heptapedal.com
 
         agentAuth:
+          # /authorize calls allowed per client address per minute (also the
+          # burst; heptapedal#142). The chart's 30 is lowered here because the
+          # Gateway was checked to pass the real client address in
+          # X-Forwarded-For, so each client has its own bucket. A person signing
+          # in uses one to a few. If the Gateway ever stops passing it, every
+          # client shares one bucket: raise this back before anything else.
+          authorizePerMinute: 10
+
           # The issuer's host is a subdomain, so its route attaches to the
           # wildcard listener rather than inheriting the apex one below.
           httpRoute:
