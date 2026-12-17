@@ -24,9 +24,9 @@ spec:
   project: default
   source:
     repoURL: ghcr.io/shogotsuneto/charts
-    chart: orderassist
+    chart: orderassist-app
     # A release version, immutable (ADR 0011); dev versions are not deployed.
-    targetRevision: 0.5.0
+    targetRevision: 0.5.1
     helm:
       valuesObject:
         # Its images are private packages (ADR 0011).
