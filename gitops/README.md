@@ -123,19 +123,19 @@ the cluster. It asks for the token once:
   read -rs 'token?GHCR token: '; echo
   [[ -n $token ]] || exit 1
   curl -sSf -o /dev/null -K - \
-    'https://ghcr.io/token?service=ghcr.io&scope=repository:shogotsuneto/charts/heptapedal-app:pull' \
+    'https://ghcr.io/token?service=ghcr.io&scope=repository:shogotsuneto/monorepo-public/charts/heptapedal-app:pull' \
     <<<"user = \"shogotsuneto:$token\"" || exit 1
 
   kubectl create secret generic ghcr-charts -n argocd \
     --dry-run=client -o yaml \
     --from-literal=name=ghcr-charts \
-    --from-literal=url=ghcr.io/shogotsuneto/charts \
+    --from-literal=url=ghcr.io/shogotsuneto \
     --from-literal=type=helm \
     --from-literal=enableOCI=true \
     --from-literal=username=shogotsuneto \
     --from-literal=password="$token" \
     | kubectl label --local -f - -o yaml \
-        argocd.argoproj.io/secret-type=repository \
+        argocd.argoproj.io/secret-type=repo-creds \
     | seal 1 $files[1] || exit 1
 
   for app in $apps; do

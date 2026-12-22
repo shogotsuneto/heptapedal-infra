@@ -86,7 +86,7 @@
       // them out also means Renovate needs no GHCR credential, and the token
       // #10 sealed into the cluster gains no third copy.
       matchPackageNames: [
-        "ghcr.io/shogotsuneto/charts/heptapedal-app",
+        "ghcr.io/shogotsuneto/monorepo-public/charts/heptapedal-app",
         "ghcr.io/shogotsuneto/charts/heptapedal-embeddings",
         "ghcr.io/shogotsuneto/charts/orderassist",
       ],

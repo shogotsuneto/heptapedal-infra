@@ -76,20 +76,19 @@ fields are `type: helm` plus `enableOCI`. To seal it, together with the two
 pull credentials that hold the same token, see
 [the GHCR token](../README.md#the-ghcr-token).
 
-`url` carries no `oci://` scheme, and it is matched **exactly**, not by prefix.
-An Application reaches this chart with `repoURL: ghcr.io/shogotsuneto/charts`
-and `chart: heptapedal-app`, so the `repoURL` is exactly the sealed string and
-the match holds — but a chart published under some *other* path would need its
-own entry. The prefix behaviour belongs to the other secret type, `repo-creds`,
-which is a credential template rather than a repository:
+`url` carries no `oci://` scheme, and it is matched by **prefix**, because the
+Secret is a credential template (`repo-creds`) and not a repository. The charts
+are published under more than one path, `ghcr.io/shogotsuneto/charts` and
+`ghcr.io/shogotsuneto/monorepo-public/charts`, and `ghcr.io/shogotsuneto` covers
+both with one Secret. A `repository` entry matches its `url` exactly, so each
+path would need its own, holding the same token again:
 
 | `secret-type` | Matched by |
 |---|---|
-| `repository` (used here) | [`git.SameURL`](https://github.com/argoproj/argo-cd/blob/v3.5.2/util/db/repository_secrets.go) — equality after normalisation |
-| `repo-creds` | `strings.HasPrefix`, longest prefix winning |
+| `repository` | [`git.SameURL`](https://github.com/argoproj/argo-cd/blob/v3.5.2/util/db/repository_secrets.go) — equality after normalisation |
+| `repo-creds` (used here) | `strings.HasPrefix`, longest prefix winning |
 
-Omitting `project` is deliberate: an entry with no project becomes the fallback
-for every project, which is what `allowFallback` selects in the same file.
+A credential template has no `project`: it applies to every project.
 
 ### The token is wider than the job
 
