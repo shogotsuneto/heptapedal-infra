@@ -36,7 +36,11 @@ is buying.
 Each Application pins an immutable chart version rather than a moving tag
 ([ADR 0011](../../docs/adr/0011-artifact-distribution-ghcr.md)). The two charts
 are released independently — the application's moves without the embeddings
-service's — so their versions need not match, and are not restated here. The
+service's — so their versions need not match, and are not restated here. They
+also come from different places: the application's from
+[monorepo-public](https://github.com/shogotsuneto/monorepo-public), under
+`ghcr.io/shogotsuneto/monorepo-public`, and the embeddings service's still from
+what the previous repository published under `ghcr.io/shogotsuneto`. The
 published charts already point `image.repository`/`tag` at GHCR, so the values
 here do not restate them.
 

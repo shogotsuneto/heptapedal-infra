@@ -17,7 +17,9 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: ghcr.io/shogotsuneto/charts
+    # Released from monorepo-public, under names of its own. The embeddings chart
+    # is not, and stays where it was (embeddings.yaml).
+    repoURL: ghcr.io/shogotsuneto/monorepo-public/charts
     chart: heptapedal-app
     targetRevision: 0.3.7
     helm:
