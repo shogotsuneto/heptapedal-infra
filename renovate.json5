@@ -88,7 +88,7 @@
       matchPackageNames: [
         "ghcr.io/shogotsuneto/monorepo-public/charts/heptapedal-app",
         "ghcr.io/shogotsuneto/charts/heptapedal-embeddings",
-        "ghcr.io/shogotsuneto/charts/orderassist",
+        "ghcr.io/shogotsuneto/charts/orderassist-app",
       ],
       enabled: false,
     },
